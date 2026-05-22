@@ -16,6 +16,17 @@ import base64, secrets, datetime
 
 v2 = Blueprint('v2', __name__, url_prefix='/api/v2/')
 
+def cleanup_superseded_sleep_session(collection, itemid, app, starttime, endtime):
+    if not starttime or not endtime:
+        return
+
+    collection.delete_many({
+        "_id": {"$ne": itemid},
+        "app": app,
+        "start": starttime,
+        "end": {"$lt": endtime}
+    })
+
 @v2.before_request
 def before_request():
     if request.endpoint == 'v2.login' or request.endpoint == 'v2.refresh':
@@ -189,13 +200,17 @@ def sync(method):
         # fernet.decrypt(encrypted.encode()).decode()
 
         # print(starttime, endtime)
+        app = item['metadata']['dataOrigin']
+        if method == "sleepSession":
+            cleanup_superseded_sleep_session(collection, itemid, app, starttime, endtime)
+
         try:
             print("creating")
-            collection.insert_one({"_id": itemid, "id": itemid, 'data': encrypted, "app": item['metadata']['dataOrigin'], "start": starttime, "end": endtime})
+            collection.insert_one({"_id": itemid, "id": itemid, 'data': encrypted, "app": app, "start": starttime, "end": endtime})
         except:
             print("updating")
             collection.update_one({"_id": itemid}, {"$set": 
-                                                 {'data': encrypted, "app": item['metadata']['dataOrigin'], "start": starttime, "end": endtime}
+                                                 {'data': encrypted, "app": app, "start": starttime, "end": endtime}
                                                 })
 
     return jsonify({'success': True}), 200
