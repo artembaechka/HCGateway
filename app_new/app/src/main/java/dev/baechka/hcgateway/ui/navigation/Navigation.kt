@@ -1,18 +1,13 @@
 package dev.baechka.hcgateway.ui.navigation
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import dev.baechka.hcgateway.data.repository.AuthRepository
 import dev.baechka.hcgateway.di.AppModule
-import dev.baechka.hcgateway.service.SleepSyncForegroundService
+import dev.baechka.hcgateway.worker.SyncScheduler
 import dev.baechka.hcgateway.ui.login.LoginScreen
 import dev.baechka.hcgateway.ui.login.LoginViewModel
 import dev.baechka.hcgateway.ui.main.MainScreen
@@ -30,27 +25,17 @@ fun AppNavigation() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val authRepository = remember { AppModule.provideAuthRepository(context) }
+    val tokenManager = remember { AppModule.provideTokenManager(context) }
     var startDestination by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         scope.launch {
-            val isLoggedIn = authRepository.isLoggedIn()
+            val isLoggedIn = tokenManager.isLoggedIn()
             startDestination = if (isLoggedIn) {
                 Screen.Main.route
             } else {
                 Screen.Login.route
             }
-        }
-    }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { }
-
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -60,9 +45,11 @@ fun AppNavigation() {
             startDestination = startDestination!!
         ) {
             composable(Screen.Login.route) {
+                val syncPreferences = remember { AppModule.provideSyncPreferences(context) }
                 val loginViewModel: LoginViewModel = viewModel(
                     factory = LoginViewModelFactory(
-                        AppModule.provideLoginUseCase(context)
+                        context.applicationContext,
+                        syncPreferences
                     )
                 )
 
@@ -89,16 +76,17 @@ fun AppNavigation() {
 
                 LaunchedEffect(uiState.autoSyncEnabled) {
                     if (uiState.autoSyncEnabled) {
-                        SleepSyncForegroundService.start(context)
+                        SyncScheduler.schedule(context)
                     } else {
-                        SleepSyncForegroundService.stop(context)
+                        SyncScheduler.cancel(context)
                     }
                 }
 
                 MainScreen(
                     viewModel = mainViewModel,
                     onLogout = {
-                        SleepSyncForegroundService.stop(context)
+                        SyncScheduler.cancel(context)
+                        AppModule.resetApiService()
                         navController.navigate(Screen.Login.route) {
                             popUpTo(Screen.Main.route) { inclusive = true }
                         }

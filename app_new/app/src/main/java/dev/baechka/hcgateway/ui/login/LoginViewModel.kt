@@ -1,14 +1,17 @@
 package dev.baechka.hcgateway.ui.login
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.baechka.hcgateway.domain.usecase.LoginUseCase
+import dev.baechka.hcgateway.data.local.SyncPreferences
+import dev.baechka.hcgateway.di.AppModule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 data class LoginUiState(
+    val serverUrl: String = "",
     val username: String = "",
     val password: String = "",
     val passwordVisible: Boolean = false,
@@ -18,10 +21,17 @@ data class LoginUiState(
 )
 
 class LoginViewModel(
-    private val loginUseCase: LoginUseCase
+    private val appContext: Context,
+    private val syncPreferences: SyncPreferences
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(LoginUiState())
+    private val _uiState = MutableStateFlow(
+        LoginUiState(serverUrl = syncPreferences.getServerUrl() ?: "")
+    )
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
+
+    fun onServerUrlChange(url: String) {
+        _uiState.value = _uiState.value.copy(serverUrl = url, errorMessage = null)
+    }
 
     fun onUsernameChange(username: String) {
         _uiState.value = _uiState.value.copy(username = username, errorMessage = null)
@@ -36,12 +46,23 @@ class LoginViewModel(
     }
 
     fun login() {
+        val serverUrl = _uiState.value.serverUrl.trim()
+        if (serverUrl.isBlank()) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Укажите URL сервера")
+            return
+        }
+
+        val normalizedUrl = if (serverUrl.endsWith("/")) serverUrl else "$serverUrl/"
+        syncPreferences.saveServerUrl(normalizedUrl)
+        AppModule.resetApiService()
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
 
+            val loginUseCase = AppModule.provideLoginUseCase(appContext)
             val result = loginUseCase(
-                _uiState.value.username,
-                _uiState.value.password
+                _uiState.value.username.trim(),
+                _uiState.value.password.trim()
             )
 
             result.fold(

@@ -1,22 +1,24 @@
 package dev.baechka.hcgateway.data.api
 
 import com.google.gson.Gson
-import dev.baechka.hcgateway.BuildConfig
 import dev.baechka.hcgateway.data.api.model.LoginResponse
 import dev.baechka.hcgateway.data.api.model.RefreshRequest
+import dev.baechka.hcgateway.data.local.SyncPreferences
 import dev.baechka.hcgateway.data.local.TokenManager
 import kotlinx.coroutines.runBlocking
-import okhttp3.Interceptor
+import okhttp3.Authenticator
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.Route
 import java.util.concurrent.TimeUnit
 
 class TokenAuthenticator(
-    private val tokenManager: TokenManager
-) : Interceptor {
+    private val tokenManager: TokenManager,
+    private val syncPreferences: SyncPreferences
+) : Authenticator {
     private val gson = Gson()
     private val simpleClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -24,64 +26,85 @@ class TokenAuthenticator(
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    override fun intercept(chain: Interceptor.Chain): Response {
-        val originalRequest = chain.request()
-        val response = chain.proceed(originalRequest)
-
+    override fun authenticate(route: Route?, response: Response): Request? {
         // Не пытаемся рефрешить если это сам запрос на refresh
-        if (response.code != 401 && response.code != 403) return response
-        if (originalRequest.url.toString().endsWith("refresh")) return response
+        if (response.request.url.toString().endsWith("refresh")) return null
 
-        return runBlocking {
-            val refreshToken = tokenManager.getRefreshToken()
-            if (refreshToken == null) {
-                return@runBlocking response
-            }
+        // Если уже было несколько попыток — прекращаем, чтобы не зациклиться
+        if (responseCount(response) >= 2) return null
 
-            val currentToken = tokenManager.getAccessToken()
+        synchronized(this) {
+            return runBlocking {
+                val refreshToken = tokenManager.getRefreshToken() ?: return@runBlocking null
 
-            try {
-                val requestBody = gson.toJson(RefreshRequest(refreshToken))
-                    .toRequestBody("application/json".toMediaType())
-
-                val requestBuilder = Request.Builder()
-                    .url("${BuildConfig.BASE_URL}refresh")
-                    .post(requestBody)
-
-                if (currentToken != null) {
-                    requestBuilder.header("Authorization", "Bearer $currentToken")
+                // Проверяем, не обновил ли токен другой запрос пока мы ждали synchronized
+                val currentToken = tokenManager.getAccessToken()
+                val failedToken = response.request.header("Authorization")?.removePrefix("Bearer ")
+                if (currentToken != null && currentToken != failedToken) {
+                    // Токен уже обновлён другим потоком — повторяем запрос с новым токеном
+                    return@runBlocking response.request.newBuilder()
+                        .header("Authorization", "Bearer $currentToken")
+                        .build()
                 }
 
-                val refreshResponse = simpleClient.newCall(requestBuilder.build()).execute()
+                val baseUrl = syncPreferences.getServerUrl() ?: return@runBlocking null
 
-                if (refreshResponse.isSuccessful) {
-                    val loginResponse = gson.fromJson(
-                        refreshResponse.body?.string(),
-                        LoginResponse::class.java
-                    )
+                try {
+                    val requestBody = gson.toJson(RefreshRequest(refreshToken))
+                        .toRequestBody("application/json".toMediaType())
 
-                    if (loginResponse != null) {
-                        tokenManager.saveTokens(
-                            loginResponse.token,
-                            loginResponse.refresh,
-                            loginResponse.expiry
+                    val requestBuilder = Request.Builder()
+                        .url("${baseUrl}refresh")
+                        .post(requestBody)
+
+                    if (currentToken != null) {
+                        requestBuilder.header("Authorization", "Bearer $currentToken")
+                    }
+
+                    val refreshResponse = simpleClient.newCall(requestBuilder.build()).execute()
+
+                    if (refreshResponse.isSuccessful) {
+                        val loginResponse = gson.fromJson(
+                            refreshResponse.body?.string(),
+                            LoginResponse::class.java
                         )
 
-                        response.close()
-                        return@runBlocking chain.proceed(
-                            originalRequest.newBuilder()
+                        if (loginResponse != null) {
+                            tokenManager.saveTokens(
+                                loginResponse.token,
+                                loginResponse.refresh,
+                                loginResponse.expiry
+                            )
+
+                            return@runBlocking response.request.newBuilder()
                                 .header("Authorization", "Bearer ${loginResponse.token}")
                                 .build()
-                        )
+                        }
                     }
+
+                    // Рефреш-токен невалиден — очищаем
+                    if (refreshResponse.code == 401 || refreshResponse.code == 403) {
+                        tokenManager.clearTokens()
+                    }
+
+                    // Для других ошибок (5xx, таймаут) — НЕ стираем токены,
+                    // пусть WorkManager сделает retry позже
+                    null
+                } catch (_: Exception) {
+                    // Сетевая ошибка при рефреше — не стираем токены
+                    null
                 }
-
-                tokenManager.clearTokens()
-            } catch (_: Exception) {
-                tokenManager.clearTokens()
             }
-
-            response
         }
+    }
+
+    private fun responseCount(response: Response): Int {
+        var count = 1
+        var prior = response.priorResponse
+        while (prior != null) {
+            count++
+            prior = prior.priorResponse
+        }
+        return count
     }
 }

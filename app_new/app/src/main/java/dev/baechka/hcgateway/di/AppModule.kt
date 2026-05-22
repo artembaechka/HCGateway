@@ -4,6 +4,7 @@ import android.content.Context
 import dev.baechka.hcgateway.BuildConfig
 import dev.baechka.hcgateway.data.api.ApiService
 import dev.baechka.hcgateway.data.api.AuthInterceptor
+import dev.baechka.hcgateway.data.api.ForbiddenInterceptor
 import dev.baechka.hcgateway.data.api.TokenAuthenticator
 import dev.baechka.hcgateway.data.local.SyncPreferences
 import dev.baechka.hcgateway.data.local.TokenManager
@@ -42,8 +43,18 @@ object AppModule {
         }
     }
 
+    fun resetApiService() {
+        apiService = null
+        authRepository = null
+        sleepRepository = null
+    }
+
     private fun createApiService(context: Context): ApiService {
         val tokenManager = provideTokenManager(context)
+        val syncPrefs = provideSyncPreferences(context)
+
+        val baseUrl = syncPrefs.getServerUrl()
+            ?: throw IllegalStateException("Server URL is not configured")
 
         val loggingInterceptor = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
@@ -55,7 +66,8 @@ object AppModule {
 
         val okHttpClient = OkHttpClient.Builder()
             .addInterceptor(AuthInterceptor(tokenManager))
-            .addInterceptor(TokenAuthenticator(tokenManager))
+            .addNetworkInterceptor(ForbiddenInterceptor())
+            .authenticator(TokenAuthenticator(tokenManager, syncPrefs))
             .addInterceptor(loggingInterceptor)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -63,7 +75,7 @@ object AppModule {
             .build()
 
         return Retrofit.Builder()
-            .baseUrl(BuildConfig.BASE_URL)
+            .baseUrl(baseUrl)
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()

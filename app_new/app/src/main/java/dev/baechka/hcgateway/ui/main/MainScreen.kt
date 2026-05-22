@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import dev.baechka.hcgateway.di.AppModule
+import dev.baechka.hcgateway.notification.NotificationHelper
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -45,13 +46,13 @@ fun MainScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract()
     ) { grantedPermissions ->
-        val allGranted = sleepRepository.getRequiredPermissions().all { grantedPermissions.contains(it) }
+        val allGranted = sleepRepository.getRequiredReadPermissions().all { grantedPermissions.contains(it) }
         viewModel.updatePermissionStatus(allGranted)
     }
 
     fun requestPermissions() {
         try {
-            val permissions = sleepRepository.getRequiredPermissions()
+            val permissions = sleepRepository.getRequiredReadPermissions()
             permissionLauncher.launch(permissions)
 
             scope.launch {
@@ -67,6 +68,17 @@ fun MainScreen(
                 }
             }
         } catch (_: Exception) { }
+    }
+
+    fun requestAutoSyncPermissions() {
+        scope.launch {
+            try {
+                val permissions = sleepRepository.getRequiredAutoSyncPermissions()
+                permissionLauncher.launch(permissions)
+            } catch (_: Exception) {
+                snackbarHostState.showSnackbar("Откройте настройки Health Connect вручную")
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -230,10 +242,62 @@ fun MainScreen(
                         }
                     }
                 }
+            } else if (!uiState.isBackgroundReadAvailable) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "Фоновое чтение недоступно",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Text(
+                            "Эта версия Health Connect не поддерживает чтение данных сна в фоне. Ручная синхронизация остается доступной.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            } else if (!uiState.hasBackgroundReadPermission) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "Нужен фоновый доступ",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            "Автосинхронизация сможет читать данные сна в фоне только после отдельного разрешения Health Connect.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Button(
+                            onClick = { requestAutoSyncPermissions() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Разрешить фоновый доступ")
+                        }
+                    }
+                }
             }
 
             SyncStatusCard(
                 lastSyncTime = uiState.lastSyncTime,
+                lastWorkerRunTime = uiState.lastWorkerRunTime,
+                lastSuccessfulUploadTime = uiState.lastSuccessfulUploadTime,
                 syncStatus = uiState.syncStatus
             )
 
@@ -261,15 +325,27 @@ fun MainScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            "Каждый час",
+                            if (uiState.hasBackgroundReadPermission) {
+                                "Каждый час"
+                            } else {
+                                "Требуется фоновый доступ Health Connect"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Switch(
                         checked = uiState.autoSyncEnabled,
-                        onCheckedChange = { viewModel.toggleAutoSync(it) },
-                        enabled = uiState.hasPermissions
+                        onCheckedChange = { enabled ->
+                            viewModel.toggleAutoSync(enabled)
+                            // Показываем или скрываем постоянное уведомление
+                            if (enabled) {
+                                NotificationHelper.show(context)
+                            } else {
+                                NotificationHelper.hide(context)
+                            }
+                        },
+                        enabled = uiState.hasPermissions && uiState.hasBackgroundReadPermission
                     )
                 }
             }
@@ -290,8 +366,16 @@ fun MainScreen(
 @Composable
 fun SyncStatusCard(
     lastSyncTime: Long?,
+    lastWorkerRunTime: Long?,
+    lastSuccessfulUploadTime: Long?,
     syncStatus: SyncStatus
 ) {
+    val formatter = remember {
+        DateTimeFormatter
+            .ofPattern("dd.MM.yyyy HH:mm")
+            .withZone(ZoneId.systemDefault())
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -344,18 +428,31 @@ fun SyncStatusCard(
                 }
             }
 
-            if (lastSyncTime != null) {
-                val formatter = DateTimeFormatter
-                    .ofPattern("dd.MM.yyyy HH:mm")
-                    .withZone(ZoneId.systemDefault())
-                val formattedTime = formatter.format(Instant.ofEpochMilli(lastSyncTime))
+            // Когда таймер воркера фактически сработал
+            Text(
+                text = if (lastWorkerRunTime != null) {
+                    "Последняя проверка: ${formatter.format(Instant.ofEpochMilli(lastWorkerRunTime))}"
+                } else {
+                    "Последняя проверка: ещё не выполнялась"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
-                Text(
-                    "Последняя синхронизация: $formattedTime",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            // Когда данные успешно ушли на сервер
+            Text(
+                text = if (lastSuccessfulUploadTime != null) {
+                    "Успешная отправка: ${formatter.format(Instant.ofEpochMilli(lastSuccessfulUploadTime))}"
+                } else {
+                    "Успешная отправка: ещё не было"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (lastSuccessfulUploadTime != null) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
         }
     }
 }

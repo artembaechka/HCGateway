@@ -12,12 +12,18 @@ import kotlinx.coroutines.launch
 
 data class MainUiState(
     val lastSyncTime: Long? = null,
+    // Когда таймер воркера фактически сработал (не обязательно привело к отправке)
+    val lastWorkerRunTime: Long? = null,
+    // Когда данные были успешно отправлены на сервер
+    val lastSuccessfulUploadTime: Long? = null,
     val syncStatus: SyncStatus = SyncStatus.Idle,
     val autoSyncEnabled: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val isLoggingOut: Boolean = false,
     val hasPermissions: Boolean = false,
+    val hasBackgroundReadPermission: Boolean = false,
+    val isBackgroundReadAvailable: Boolean = false,
     val isHealthConnectAvailable: Boolean = false
 )
 
@@ -43,16 +49,28 @@ class MainViewModel(
     private fun loadInitialData() {
         viewModelScope.launch {
             val lastSync = sleepRepository.getLastSyncTime()
+            val lastWorkerRun = sleepRepository.getLastWorkerRunTime()
+            val lastUpload = sleepRepository.getLastSuccessfulUploadTime()
             val autoSync = sleepRepository.isAutoSyncEnabled()
             val hasPermissions = sleepRepository.hasPermissions()
+            val isBackgroundReadAvailable = sleepRepository.isBackgroundReadAvailable()
+            val hasBackgroundReadPermission = sleepRepository.hasBackgroundReadPermission()
             val isAvailable = sleepRepository.isHealthConnectAvailable()
 
             _uiState.value = _uiState.value.copy(
                 lastSyncTime = lastSync,
-                autoSyncEnabled = autoSync,
+                lastWorkerRunTime = lastWorkerRun,
+                lastSuccessfulUploadTime = lastUpload,
+                autoSyncEnabled = autoSync && hasBackgroundReadPermission,
                 hasPermissions = hasPermissions,
+                hasBackgroundReadPermission = hasBackgroundReadPermission,
+                isBackgroundReadAvailable = isBackgroundReadAvailable,
                 isHealthConnectAvailable = isAvailable
             )
+
+            if (autoSync && !hasBackgroundReadPermission) {
+                sleepRepository.setAutoSyncEnabled(false)
+            }
         }
     }
 
@@ -65,9 +83,11 @@ class MainViewModel(
             result.fold(
                 onSuccess = { count ->
                     val lastSync = sleepRepository.getLastSyncTime()
+                    val lastUpload = sleepRepository.getLastSuccessfulUploadTime()
                     _uiState.value = _uiState.value.copy(
                         syncStatus = SyncStatus.Success(count),
                         lastSyncTime = lastSync,
+                        lastSuccessfulUploadTime = lastUpload,
                         successMessage = "Синхронизировано записей: $count"
                     )
                 },
@@ -90,9 +110,11 @@ class MainViewModel(
             result.fold(
                 onSuccess = { count ->
                     val lastSync = sleepRepository.getLastSyncTime()
+                    val lastUpload = sleepRepository.getLastSuccessfulUploadTime()
                     _uiState.value = _uiState.value.copy(
                         syncStatus = SyncStatus.Success(count),
                         lastSyncTime = lastSync,
+                        lastSuccessfulUploadTime = lastUpload,
                         successMessage = if (count > 0) {
                             "Синхронизировано записей: $count"
                         } else {
@@ -111,6 +133,13 @@ class MainViewModel(
     }
 
     fun toggleAutoSync(enabled: Boolean) {
+        if (enabled && !_uiState.value.hasBackgroundReadPermission) {
+            _uiState.value = _uiState.value.copy(
+                errorMessage = "Для автосинхронизации нужен фоновый доступ Health Connect"
+            )
+            return
+        }
+
         sleepRepository.setAutoSyncEnabled(enabled)
         _uiState.value = _uiState.value.copy(autoSyncEnabled = enabled)
     }
@@ -130,6 +159,18 @@ class MainViewModel(
     }
 
     fun updatePermissionStatus(hasPermissions: Boolean) {
-        _uiState.value = _uiState.value.copy(hasPermissions = hasPermissions)
+        viewModelScope.launch {
+            val hasBackgroundReadPermission = sleepRepository.hasBackgroundReadPermission()
+
+            _uiState.value = _uiState.value.copy(
+                hasPermissions = hasPermissions,
+                hasBackgroundReadPermission = hasBackgroundReadPermission
+            )
+
+            if (!hasBackgroundReadPermission && _uiState.value.autoSyncEnabled) {
+                sleepRepository.setAutoSyncEnabled(false)
+                _uiState.value = _uiState.value.copy(autoSyncEnabled = false)
+            }
+        }
     }
 }
