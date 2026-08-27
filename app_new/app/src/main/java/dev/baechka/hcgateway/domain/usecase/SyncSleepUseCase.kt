@@ -1,9 +1,10 @@
 package dev.baechka.hcgateway.domain.usecase
 
-import dev.baechka.hcgateway.data.repository.SleepRepository
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+
+import dev.baechka.hcgateway.data.repository.SleepRepository
 
 class SyncSleepUseCase(
     private val sleepRepository: SleepRepository
@@ -13,27 +14,28 @@ class SyncSleepUseCase(
         val startTime = if (lastSync != null) {
             Instant.ofEpochMilli(lastSync)
         } else {
-            Instant.now().minus(24, ChronoUnit.HOURS)
+            Instant.now().minus(30, ChronoUnit.DAYS)
         }
         val endTime = Instant.now()
 
-        return sleepRepository.syncSleepData(startTime, endTime)
+        return sleepRepository.syncHealthData(startTime, endTime)
     }
 
     suspend fun syncPeriod(startDate: Long, endDate: Long): Result<Int> {
+        val zoneId = ZoneId.systemDefault()
         val startTime = Instant.ofEpochMilli(startDate)
-            .atZone(ZoneId.systemDefault())
+            .atZone(zoneId)
             .toLocalDate()
-            .atStartOfDay(ZoneId.of("UTC"))
+            .atStartOfDay(zoneId)
             .toInstant()
 
         val endTime = Instant.ofEpochMilli(endDate)
-            .atZone(ZoneId.systemDefault())
+            .atZone(zoneId)
             .toLocalDate()
             .plusDays(1)
-            .atStartOfDay(ZoneId.of("UTC"))
+            .atStartOfDay(zoneId)
             .toInstant()
 
-        return sleepRepository.syncSleepData(startTime, endTime)
+        return sleepRepository.syncHealthData(startTime, endTime)
     }
 }

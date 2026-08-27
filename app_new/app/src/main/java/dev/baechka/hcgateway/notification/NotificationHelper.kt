@@ -1,5 +1,9 @@
 package dev.baechka.hcgateway.notification
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -7,12 +11,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
+
 import dev.baechka.hcgateway.MainActivity
 import dev.baechka.hcgateway.R
 import dev.baechka.hcgateway.data.local.SyncPreferences
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 object NotificationHelper {
 
@@ -27,7 +29,7 @@ object NotificationHelper {
                 "Статус синхронизации",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Показывает когда последний раз проверялись и отправлялись данные сна"
+                description = "Показывает, когда последний раз проверялись и отправлялись данные Health Connect"
                 setShowBadge(false)
             }
             manager(context).createNotificationChannel(channel)

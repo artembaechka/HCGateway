@@ -3,6 +3,7 @@ package dev.baechka.hcgateway.worker
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+
 import dev.baechka.hcgateway.di.AppModule
 import dev.baechka.hcgateway.notification.NotificationHelper
 
@@ -18,7 +19,7 @@ class SleepSyncWorker(
 
         return try {
             val sleepRepository = AppModule.provideSleepRepository(applicationContext)
-            if (!sleepRepository.hasBackgroundReadPermission()) {
+            if (!sleepRepository.hasPermissions() || !sleepRepository.hasBackgroundReadPermission()) {
                 sleepRepository.setAutoSyncEnabled(false)
                 NotificationHelper.hide(applicationContext)
                 return Result.failure()

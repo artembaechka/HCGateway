@@ -1,6 +1,6 @@
 package dev.baechka.hcgateway.data.api.model
 
-import com.google.gson.annotations.SerializedName
+import com.google.gson.JsonObject
 
 data class LoginRequest(
     val username: String,
@@ -19,18 +19,7 @@ data class RefreshRequest(
 )
 
 data class SyncRequest(
-    val data: List<SleepSyncItem>
-)
-
-data class SleepSyncItem(
-    val metadata: SleepMetadata,
-    val startTime: String,
-    val endTime: String
-)
-
-data class SleepMetadata(
-    val id: String,
-    val dataOrigin: String
+    val data: List<JsonObject>
 )
 
 data class SyncResponse(

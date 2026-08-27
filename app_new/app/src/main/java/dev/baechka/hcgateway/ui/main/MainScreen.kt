@@ -1,25 +1,57 @@
 package dev.baechka.hcgateway.ui.main
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
+
+import kotlinx.coroutines.launch
+
 import dev.baechka.hcgateway.di.AppModule
 import dev.baechka.hcgateway.notification.NotificationHelper
-import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,9 +77,10 @@ fun MainScreen(
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract()
-    ) { grantedPermissions ->
-        val allGranted = sleepRepository.getRequiredReadPermissions().all { grantedPermissions.contains(it) }
-        viewModel.updatePermissionStatus(allGranted)
+    ) {
+        scope.launch {
+            viewModel.updatePermissionStatus(sleepRepository.hasPermissions())
+        }
     }
 
     fun requestPermissions() {
@@ -217,7 +250,7 @@ fun MainScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            "Предоставьте доступ к данным сна",
+                            "Предоставьте доступ ко всем данным здоровья и активности",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Row(
@@ -259,7 +292,7 @@ fun MainScreen(
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
                         Text(
-                            "Эта версия Health Connect не поддерживает чтение данных сна в фоне. Ручная синхронизация остается доступной.",
+                            "Эта версия Health Connect не поддерживает чтение данных в фоне. Ручная синхронизация остается доступной.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -281,7 +314,7 @@ fun MainScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            "Автосинхронизация сможет читать данные сна в фоне только после отдельного разрешения Health Connect.",
+                            "Автосинхронизация сможет читать данные Health Connect в фоне только после отдельного разрешения.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Button(
