@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#09080b">
+    <meta name="description" content="Личный обзор данных сна в HCGateway">
+    <title>Сон — HCGateway</title>
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/assets/styles.css">
+    <script src="/assets/app.js" defer></script>
+</head>
+<body>
+    <div class="ambient ambient-one" aria-hidden="true"></div>
+    <div class="ambient ambient-two" aria-hidden="true"></div>
+
+    <main class="auth-view" id="auth-view">
+        <section class="auth-card" aria-labelledby="auth-title">
+            <div class="brand-lockup">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" role="img">
+                        <path d="M23.6 21.8A10.7 10.7 0 0 1 10.2 8.4 10.8 10.8 0 1 0 23.6 21.8Z"></path>
+                        <circle cx="23.5" cy="8.5" r="2.2"></circle>
+                    </svg>
+                </span>
+                <span>HCGateway</span>
+            </div>
+
+            <div class="auth-copy">
+                <span class="eyebrow">ЛИЧНЫЕ ДАННЫЕ ЗДОРОВЬЯ</span>
+                <h1 id="auth-title">Сон, который<br>видно целиком.</h1>
+                <p>Войдите, чтобы увидеть историю сна, привычки и подробности каждой ночи.</p>
+            </div>
+
+            <form class="auth-form" id="login-form">
+                <label class="field">
+                    <span>Имя пользователя</span>
+                    <input id="username" name="username" type="text" autocomplete="username" required>
+                </label>
+                <label class="field">
+                    <span>Пароль</span>
+                    <span class="password-field">
+                        <input id="password" name="password" type="password" autocomplete="current-password" required>
+                        <button class="icon-button password-toggle" id="password-toggle" type="button" aria-label="Показать пароль">
+                            <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-5.5 0-9.5 7-9.5 7s4 7 9.5 7 9.5-7 9.5-7-4-7-9.5-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-2.2a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"></path></svg>
+                            <svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3.4 2 18.6 18.6-1.4 1.4-3.1-3.1A10 10 0 0 1 12 20c-5.5 0-9.5-7-9.5-7a21 21 0 0 1 4.1-4.9L2 3.4 3.4 2Zm6 8.7A4 4 0 0 0 14.3 16l-1.8-1.8a1.8 1.8 0 0 1-2.7-2.7l-.4-.8ZM12 6c5.5 0 9.5 7 9.5 7a19 19 0 0 1-2.4 3.2l-2.8-2.8A4 4 0 0 0 11.6 9L9 6.4A9 9 0 0 1 12 6Z"></path></svg>
+                        </button>
+                    </span>
+                </label>
+
+                <p class="form-error" id="login-error" role="alert" aria-live="polite"></p>
+
+                <button class="filled-button auth-submit" id="login-button" type="submit">
+                    <span>Войти</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13.3 5.3 5.3 5.3H3v2h15.6l-5.3 5.3 1.4 1.4 7.7-7.7-7.7-7.7-1.4 1.4Z"></path></svg>
+                </button>
+                <p class="auth-note">Если аккаунта ещё нет, он будет создан при первом входе.</p>
+            </form>
+
+            <div class="privacy-note">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5.5v5.3c0 5 3.4 9.7 8 11.2 4.6-1.5 8-6.2 8-11.2V5.5L12 2Zm0 2.2 6 2.6v4c0 3.9-2.5 7.7-6 9-3.5-1.3-6-5.1-6-9v-4l6-2.6Zm-1 4.3v2.3H8.8v2H11V15h2v-2.2h2.2v-2H13V8.5h-2Z"></path></svg>
+                <span>Записи сна хранятся на сервере в зашифрованном виде</span>
+            </div>
+        </section>
+    </main>
+
+    <div class="dashboard-view is-hidden" id="dashboard-view">
+        <header class="top-app-bar">
+            <a class="brand-lockup" href="/" aria-label="HCGateway — главная">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 32 32"><path d="M23.6 21.8A10.7 10.7 0 0 1 10.2 8.4 10.8 10.8 0 1 0 23.6 21.8Z"></path><circle cx="23.5" cy="8.5" r="2.2"></circle></svg>
+                </span>
+                <span>HCGateway</span>
+            </a>
+
+            <nav class="main-nav" aria-label="Разделы">
+                <a class="nav-item is-active" href="#sleep-overview" aria-current="page">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.7 15.2A7.4 7.4 0 0 1 9.4 5.9a7.5 7.5 0 1 0 9.3 9.3Z"></path></svg>
+                    <span>Сон</span>
+                </a>
+            </nav>
+
+            <div class="account-actions">
+                <span class="sync-chip" id="sync-chip">
+                    <span class="sync-dot"></span>
+                    <span id="sync-label">Синхронизация</span>
+                </span>
+                <button class="account-button" id="account-button" type="button" aria-expanded="false" aria-controls="account-menu">
+                    <span class="avatar" id="avatar">HC</span>
+                    <span class="account-name" id="account-name">Профиль</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9.5 5 5 5-5H7Z"></path></svg>
+                </button>
+                <div class="account-menu is-hidden" id="account-menu">
+                    <button id="logout-button" type="button">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h8v2H5v14h8v2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm12.6 4.6L22 12l-4.4 4.4-1.4-1.4 2-2H9v-2h9.2l-2-2 1.4-1.4Z"></path></svg>
+                        Выйти
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="dashboard-content" id="sleep-overview">
+            <section class="page-heading">
+                <div>
+                    <span class="eyebrow">ОБЗОР ЗДОРОВЬЯ</span>
+                    <h1>История сна</h1>
+                    <p>Каждая ночь — часть общей картины вашего восстановления.</p>
+                </div>
+                <button class="tonal-button" id="refresh-button" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.7 6.3A8 8 0 1 0 20 12h-2a6 6 0 1 1-1.8-4.3L13 11h8V3l-3.3 3.3Z"></path></svg>
+                    Обновить
+                </button>
+            </section>
+
+            <section class="stats-grid" aria-label="Сводка сна">
+                <article class="stat-card stat-primary">
+                    <div class="stat-topline">
+                        <span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.7 15.2A7.4 7.4 0 0 1 9.4 5.9a7.5 7.5 0 1 0 9.3 9.3Z"></path></svg></span>
+                        <span class="trend-chip" id="average-trend">—</span>
+                    </div>
+                    <span class="stat-label">Средняя ночь</span>
+                    <strong class="stat-value" id="average-value">—</strong>
+                    <span class="stat-caption">за последние 30 дней</span>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-topline">
+                        <span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2H5a2 2 0 0 0-2 2v14h18V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7Zm12 8H5V7h14v3Zm-9 3v4H7v-4h3Z"></path></svg></span>
+                    </div>
+                    <span class="stat-label">Последний сон</span>
+                    <strong class="stat-value" id="latest-value">—</strong>
+                    <span class="stat-caption" id="latest-caption">Нет данных</span>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-topline">
+                        <span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.4 6.7H22l-6 4.6 2.2 6.7-6.2-4.1L5.8 20 8 13.3 2 8.7h7.6L12 2Z"></path></svg></span>
+                    </div>
+                    <span class="stat-label">Самая долгая ночь</span>
+                    <strong class="stat-value" id="longest-value">—</strong>
+                    <span class="stat-caption" id="longest-caption">Нет данных</span>
+                </article>
+            </section>
+
+            <section class="surface-card heatmap-card" aria-labelledby="heatmap-title">
+                <div class="card-heading heatmap-heading">
+                    <div>
+                        <h2 id="heatmap-title">Ритм сна</h2>
+                        <p>Чем ярче день, тем больше суммарная продолжительность сна.</p>
+                    </div>
+                    <div class="period-control" aria-label="Период истории">
+                        <button class="icon-button" id="previous-period" type="button" aria-label="Предыдущие 12 месяцев">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15.4 5-7 7 7 7 1.4-1.4-5.6-5.6 5.6-5.6L15.4 5Z"></path></svg>
+                        </button>
+                        <span id="period-label">Последние 12 месяцев</span>
+                        <button class="icon-button" id="next-period" type="button" aria-label="Следующие 12 месяцев">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.6 19 7-7-7-7-1.4 1.4 5.6 5.6-5.6 5.6L8.6 19Z"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="heatmap-scroll" tabindex="0" aria-label="Прокручиваемая история сна">
+                    <div class="heatmap-layout">
+                        <div class="day-labels" aria-hidden="true">
+                            <span>Пн</span><span></span><span>Ср</span><span></span><span>Пт</span><span></span><span>Вс</span>
+                        </div>
+                        <div class="heatmap-chart">
+                            <div class="month-labels" id="month-labels" aria-hidden="true"></div>
+                            <div class="heatmap-grid" id="heatmap-grid" role="grid" aria-label="Продолжительность сна по дням"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="heatmap-footer">
+                    <span class="interaction-hint">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3a2 2 0 0 1 2 2v4h1V4a2 2 0 1 1 4 0v5h1V6a2 2 0 1 1 4 0v8c0 4.4-3.6 8-8 8h-1.2a8 8 0 0 1-5.7-2.4L2.6 16A2.1 2.1 0 0 1 5 12.6l2 1.2V5a2 2 0 0 1 2-2Z"></path></svg>
+                        Наведите или выберите день для подробностей
+                    </span>
+                    <span class="legend" aria-label="Шкала продолжительности сна">
+                        Меньше
+                        <i class="level-0"></i><i class="level-1"></i><i class="level-2"></i><i class="level-3"></i><i class="level-4"></i><i class="level-5"></i>
+                        Больше
+                    </span>
+                </div>
+            </section>
+
+            <section class="surface-card details-card" id="details-card" aria-labelledby="details-title">
+                <div class="card-heading details-heading">
+                    <div>
+                        <span class="selected-date" id="selected-date">Сегодня</span>
+                        <h2 id="details-title">Подробности дня</h2>
+                    </div>
+                    <div class="day-total">
+                        <span>Всего сна</span>
+                        <strong id="day-total">—</strong>
+                    </div>
+                </div>
+                <div class="sessions-list" id="sessions-list"></div>
+            </section>
+        </main>
+
+        <footer class="page-footer">
+            <span>HCGateway</span>
+            <span id="timezone-label"></span>
+        </footer>
+    </div>
+
+    <div class="tooltip is-hidden" id="heatmap-tooltip" role="tooltip"></div>
+    <div class="snackbar is-hidden" id="snackbar" role="status" aria-live="polite"></div>
+</body>
+</html>
