@@ -9,12 +9,34 @@ from bson.errors import *
 mongo = pymongo.MongoClient(os.environ['MONGO_URI'])
 
 from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
 ph = PasswordHasher()
 
 from cryptography.fernet import Fernet
 import base64, secrets, datetime
 
 v2 = Blueprint('v2', __name__, url_prefix='/api/v2/')
+
+
+def legacy_data_key(password_hash):
+    return base64.urlsafe_b64encode(password_hash.encode("utf-8").ljust(32)[:32]).decode()
+
+
+def get_data_fernet(user):
+    data_key = user.get('data_key') or legacy_data_key(user['password'])
+    return Fernet(data_key.encode())
+
+
+def get_or_create_data_key(user_store, user):
+    if user.get('data_key'):
+        return user['data_key']
+
+    data_key = legacy_data_key(user['password'])
+    user_store.update_one(
+        {'_id': user['_id'], 'data_key': {'$exists': False}},
+        {"$set": {'data_key': data_key}}
+    )
+    return data_key
 
 def cleanup_superseded_sleep_session(collection, itemid, app, starttime, endtime):
     if not starttime or not endtime:
@@ -64,9 +86,14 @@ def login():
     user = usrStore.find_one({'username': username})
 
     if not user:
-        user = usrStore.insert_one({'username': username, 'password': ph.hash(password)}).inserted_id
-        usrStore.insert_one({'_id': str(user), 'username': username, 'password': ph.hash(password)})
-        usrStore.delete_one({'_id': ObjectId(user)})
+        user = str(ObjectId())
+        password_hash = ph.hash(password)
+        usrStore.insert_one({
+            '_id': user,
+            'username': username,
+            'password': password_hash,
+            'data_key': Fernet.generate_key().decode()
+        })
 
         token = secrets.token_urlsafe(32)
         refresh = secrets.token_urlsafe(32)
@@ -81,8 +108,10 @@ def login():
     
     try:
         ph.verify(user['password'], password)
-    except: 
+    except (InvalidHashError, VerificationError):
         return jsonify({'error': 'invalid password'}), 403
+
+    get_or_create_data_key(usrStore, user)
         
     sessid = user['_id']
 
@@ -102,6 +131,61 @@ def login():
             "refresh": refresh,
             "expiry": expiryDate.isoformat()
     }), 201
+
+
+@v2.route("/password", methods=['PUT'])
+def change_password():
+    if not request.json or 'currentPassword' not in request.json or 'newPassword' not in request.json:
+        return jsonify({'error': 'invalid request'}), 400
+
+    current_password = request.json['currentPassword']
+    new_password = request.json['newPassword']
+
+    if not isinstance(current_password, str) or not isinstance(new_password, str):
+        return jsonify({'error': 'passwords must be strings'}), 400
+    if not current_password or not new_password:
+        return jsonify({'error': 'passwords must not be empty'}), 400
+    if len(current_password) > 256 or len(new_password) > 256:
+        return jsonify({'error': 'password is too long'}), 400
+    if len(new_password) < 8:
+        return jsonify({'error': 'new password must be at least 8 characters'}), 400
+    if current_password == new_password:
+        return jsonify({'error': 'new password must be different'}), 400
+
+    db = mongo['hcgateway']
+    usrStore = db['users']
+    user = usrStore.find_one({'_id': g.user})
+
+    if not user:
+        return jsonify({'error': 'invalid user'}), 403
+
+    try:
+        ph.verify(user['password'], current_password)
+    except (InvalidHashError, VerificationError):
+        return jsonify({'error': 'invalid current password'}), 422
+
+    data_key = user.get('data_key') or legacy_data_key(user['password'])
+    token = secrets.token_urlsafe(32)
+    refresh = secrets.token_urlsafe(32)
+    expiryDate = datetime.datetime.now() + datetime.timedelta(hours=12)
+
+    usrStore.update_one(
+        {'_id': user['_id']},
+        {"$set": {
+            'password': ph.hash(new_password),
+            'data_key': data_key,
+            'token': token,
+            'refresh': refresh,
+            'expiry': expiryDate
+        }}
+    )
+
+    return jsonify({
+        'success': True,
+        'token': token,
+        'refresh': refresh,
+        'expiry': expiryDate.isoformat()
+    }), 200
 
 
 @v2.route("/refresh", methods=['POST'])
@@ -167,9 +251,7 @@ def sync(method):
     except InvalidId: return jsonify({'error': 'invalid user id'}), 400
 
     print(user)
-    hashed_password = user['password']
-    key = base64.urlsafe_b64encode(hashed_password.encode("utf-8").ljust(32)[:32])
-    fernet = Fernet(key)
+    fernet = get_data_fernet(user)
 
     data = request.json['data']
     if type(data) != list:
@@ -227,9 +309,7 @@ def fetch(method):
     try: user = usrStore.find_one({'_id': userid})
     except InvalidId: return jsonify({'error': 'invalid user id'}), 400
 
-    hashed_password = user['password']
-    key = base64.urlsafe_b64encode(hashed_password.encode("utf-8").ljust(32)[:32])
-    fernet = Fernet(key) 
+    fernet = get_data_fernet(user)
 
     queries = request.json.get('queries', {})
     fetch_limit = request.json.get('limit', 0)

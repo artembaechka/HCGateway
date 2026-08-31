@@ -66,7 +66,17 @@ const elements = {
     accountMenu: document.querySelector("#account-menu"),
     accountName: document.querySelector("#account-name"),
     avatar: document.querySelector("#avatar"),
+    changePasswordButton: document.querySelector("#change-password-button"),
     logoutButton: document.querySelector("#logout-button"),
+    passwordDialog: document.querySelector("#password-dialog"),
+    passwordForm: document.querySelector("#password-form"),
+    passwordDialogClose: document.querySelector("#password-dialog-close"),
+    passwordCancelButton: document.querySelector("#password-cancel-button"),
+    passwordSubmitButton: document.querySelector("#password-submit-button"),
+    currentPassword: document.querySelector("#current-password"),
+    newPassword: document.querySelector("#new-password"),
+    confirmPassword: document.querySelector("#confirm-password"),
+    passwordError: document.querySelector("#password-error"),
     timezoneLabel: document.querySelector("#timezone-label"),
     snackbar: document.querySelector("#snackbar")
 };
@@ -208,6 +218,18 @@ function setLoginBusy(isBusy) {
     label.textContent = isBusy ? "Входим…" : "Войти";
 }
 
+function setPasswordBusy(isBusy) {
+    elements.passwordSubmitButton.disabled = isBusy;
+    elements.passwordDialogClose.disabled = isBusy;
+    elements.passwordCancelButton.disabled = isBusy;
+    elements.currentPassword.disabled = isBusy;
+    elements.newPassword.disabled = isBusy;
+    elements.confirmPassword.disabled = isBusy;
+    elements.passwordSubmitButton.querySelector("span").textContent = isBusy
+        ? "Сохраняем…"
+        : "Сменить пароль";
+}
+
 function setDashboardBusy(isBusy) {
     state.loading = isBusy;
     elements.refreshButton.disabled = isBusy;
@@ -243,11 +265,88 @@ function showDashboard() {
 }
 
 function showLogin(message = "") {
+    closePasswordDialog();
     elements.dashboardView.classList.add("is-hidden");
     elements.authView.classList.remove("is-hidden");
     elements.loginError.textContent = message;
     elements.password.value = "";
     window.setTimeout(() => elements.username.focus(), 0);
+}
+
+function openPasswordDialog() {
+    elements.accountMenu.classList.add("is-hidden");
+    elements.accountButton.setAttribute("aria-expanded", "false");
+    elements.passwordForm.reset();
+    elements.passwordError.textContent = "";
+    elements.passwordDialog.showModal();
+    elements.currentPassword.focus();
+}
+
+function closePasswordDialog() {
+    if (elements.passwordDialog.open) {
+        elements.passwordDialog.close();
+    }
+}
+
+function passwordErrorMessage(error) {
+    const messages = {
+        "invalid current password": "Текущий пароль указан неверно.",
+        "new password must be at least 8 characters": "Новый пароль должен содержать не менее 8 символов.",
+        "new password must be different": "Новый пароль должен отличаться от текущего.",
+        "password is too long": "Пароль не должен быть длиннее 256 символов."
+    };
+    return messages[error] || "Не удалось сменить пароль. Попробуйте ещё раз.";
+}
+
+async function handlePasswordChange(event) {
+    event.preventDefault();
+    elements.passwordError.textContent = "";
+
+    const currentPassword = elements.currentPassword.value;
+    const newPassword = elements.newPassword.value;
+    const confirmPassword = elements.confirmPassword.value;
+
+    if (!currentPassword) {
+        elements.passwordError.textContent = "Введите текущий пароль.";
+        elements.currentPassword.focus();
+        return;
+    }
+    if (newPassword.length < 8) {
+        elements.passwordError.textContent = "Новый пароль должен содержать не менее 8 символов.";
+        elements.newPassword.focus();
+        return;
+    }
+    if (newPassword !== confirmPassword) {
+        elements.passwordError.textContent = "Новые пароли не совпадают.";
+        elements.confirmPassword.focus();
+        return;
+    }
+    if (currentPassword === newPassword) {
+        elements.passwordError.textContent = "Новый пароль должен отличаться от текущего.";
+        elements.newPassword.focus();
+        return;
+    }
+
+    setPasswordBusy(true);
+    try {
+        const response = await apiRequest("/password", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ currentPassword, newPassword })
+        });
+        const payload = await parseJsonSafely(response);
+        if (!response.ok) {
+            throw new Error(passwordErrorMessage(payload.error));
+        }
+
+        saveAuth(payload, getStored(STORAGE_KEYS.username) || "Профиль");
+        closePasswordDialog();
+        showSnackbar("Пароль изменён. Остальные сессии завершены.");
+    } catch (error) {
+        elements.passwordError.textContent = error.message || "Сервер временно недоступен.";
+    } finally {
+        setPasswordBusy(false);
+    }
 }
 
 async function refreshAccessToken() {
@@ -750,6 +849,19 @@ function initializeEvents() {
         const willOpen = elements.accountMenu.classList.contains("is-hidden");
         elements.accountMenu.classList.toggle("is-hidden", !willOpen);
         elements.accountButton.setAttribute("aria-expanded", String(willOpen));
+    });
+    elements.changePasswordButton.addEventListener("click", openPasswordDialog);
+    elements.passwordForm.addEventListener("submit", handlePasswordChange);
+    elements.passwordDialogClose.addEventListener("click", closePasswordDialog);
+    elements.passwordCancelButton.addEventListener("click", closePasswordDialog);
+    elements.passwordDialog.addEventListener("close", () => {
+        elements.passwordForm.reset();
+        elements.passwordError.textContent = "";
+    });
+    elements.passwordDialog.addEventListener("click", (event) => {
+        if (event.target === elements.passwordDialog) {
+            closePasswordDialog();
+        }
     });
     elements.logoutButton.addEventListener("click", handleLogout);
     document.addEventListener("click", (event) => {
