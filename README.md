@@ -91,9 +91,10 @@ You can access the API at `http://localhost:6644`
 ### Sleep dashboard
 
 Open `http://localhost:6644/` to sign in and view sleep history. The dashboard shows a
-GitHub-style 12-month heatmap, daily totals, every sleep session recorded for the
-selected day, and sleep stages when the source provides them. Use the arrow buttons
-above the heatmap to move through older 12-month periods.
+GitHub-style calendar-year heatmap, daily totals, every sleep session recorded for the
+selected day, and sleep stages when the source provides them. Cell intensity is based
+on the longest individual sleep session for that day. Use the arrow buttons above the
+heatmap to move between years.
 
 ### Manual
 #### Server

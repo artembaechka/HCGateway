@@ -21,10 +21,10 @@
     --cell-3: #7533a0;
     --cell-4: #a354d8;
     --cell-5: #d7a8ff;
-    --shadow: 0 20px 55px rgba(0, 0, 0, 0.34);
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
     --radius-small: 10px;
     --radius-medium: 16px;
-    --radius-large: 24px;
+    --radius-large: 18px;
     --cell-size: 13px;
     --cell-gap: 5px;
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -45,9 +45,7 @@ body {
     margin: 0;
     min-height: 100vh;
     color: var(--on-surface);
-    background:
-        radial-gradient(circle at 85% -10%, rgba(139, 64, 190, 0.13), transparent 28rem),
-        var(--background);
+    background: var(--background);
 }
 
 button,
@@ -68,29 +66,6 @@ button {
     display: none !important;
 }
 
-.ambient {
-    position: fixed;
-    z-index: -1;
-    width: 28rem;
-    height: 28rem;
-    pointer-events: none;
-    border-radius: 50%;
-    filter: blur(100px);
-    opacity: 0.18;
-}
-
-.ambient-one {
-    top: -14rem;
-    left: -10rem;
-    background: #8d36c6;
-}
-
-.ambient-two {
-    right: -18rem;
-    bottom: -16rem;
-    background: #542776;
-}
-
 .auth-view {
     display: grid;
     min-height: 100vh;
@@ -101,36 +76,24 @@ button {
 .auth-card {
     position: relative;
     display: grid;
-    width: min(100%, 980px);
-    min-height: 620px;
-    grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+    width: min(100%, 440px);
+    grid-template-columns: 1fr;
     grid-template-areas:
-        "brand form"
-        "copy form"
-        "privacy form";
-    grid-template-rows: auto 1fr auto;
-    gap: 60px;
-    padding: 48px;
-    overflow: hidden;
+        "brand"
+        "copy"
+        "form"
+        "privacy";
+    gap: 24px;
+    padding: 32px;
     border: 1px solid var(--outline-variant);
-    border-radius: 32px;
-    background:
-        linear-gradient(130deg, rgba(121, 49, 167, 0.12), transparent 47%),
-        rgba(18, 16, 21, 0.96);
+    border-radius: 20px;
+    background: var(--surface);
     box-shadow: var(--shadow);
+    animation: surface-in 320ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .auth-card::after {
-    position: absolute;
-    top: -155px;
-    left: 70px;
-    width: 360px;
-    height: 360px;
-    border: 1px solid rgba(200, 156, 255, 0.12);
-    border-radius: 50%;
-    box-shadow: 0 0 0 64px rgba(200, 156, 255, 0.025), 0 0 0 128px rgba(200, 156, 255, 0.015);
-    content: "";
-    pointer-events: none;
+    display: none;
 }
 
 .auth-card > .brand-lockup {
@@ -157,8 +120,7 @@ button {
     height: 34px;
     border-radius: 11px;
     color: var(--primary-bright);
-    background: linear-gradient(145deg, #5b2a79, #311643);
-    box-shadow: inset 0 0 0 1px rgba(225, 194, 255, 0.16);
+    background: var(--primary-container);
     place-items: center;
 }
 
@@ -171,24 +133,16 @@ button {
 .auth-copy {
     position: relative;
     z-index: 1;
-    align-self: center;
     grid-area: copy;
-}
-
-.eyebrow {
-    color: var(--primary);
-    font-size: 11px;
-    font-weight: 750;
-    letter-spacing: 0.16em;
 }
 
 .auth-copy h1,
 .page-heading h1 {
-    margin: 14px 0 18px;
-    font-size: clamp(42px, 6vw, 68px);
-    font-weight: 540;
-    letter-spacing: -0.055em;
-    line-height: 0.99;
+    margin: 0 0 8px;
+    font-size: 34px;
+    font-weight: 620;
+    letter-spacing: -0.04em;
+    line-height: 1.08;
 }
 
 .auth-copy p,
@@ -196,22 +150,18 @@ button {
     max-width: 490px;
     margin: 0;
     color: var(--on-surface-variant);
-    font-size: 16px;
-    line-height: 1.6;
+    font-size: 14px;
+    line-height: 1.5;
 }
 
 .auth-form {
     position: relative;
     z-index: 2;
     display: flex;
-    align-self: center;
     grid-area: form;
     flex-direction: column;
     gap: 18px;
-    padding: 32px;
-    border: 1px solid var(--outline-variant);
-    border-radius: var(--radius-large);
-    background: rgba(9, 8, 11, 0.54);
+    padding: 0;
 }
 
 .field {
@@ -339,7 +289,7 @@ button {
     z-index: 1;
     display: flex;
     align-items: center;
-    align-self: end;
+    align-self: start;
     grid-area: privacy;
     gap: 9px;
     color: var(--muted);
@@ -359,55 +309,12 @@ button {
     top: 0;
     display: grid;
     height: 72px;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: 1fr auto;
     align-items: center;
     padding: 0 max(24px, calc((100vw - 1180px) / 2));
     border-bottom: 1px solid rgba(55, 49, 62, 0.62);
     background: rgba(9, 8, 11, 0.86);
     backdrop-filter: blur(20px);
-}
-
-.main-nav {
-    height: 100%;
-}
-
-.nav-item {
-    position: relative;
-    display: flex;
-    height: 100%;
-    align-items: center;
-    gap: 8px;
-    padding: 0 18px;
-    color: var(--on-surface-variant);
-    font-size: 14px;
-    font-weight: 650;
-    text-decoration: none;
-}
-
-.nav-item::after {
-    position: absolute;
-    right: 16px;
-    bottom: 0;
-    left: 16px;
-    height: 3px;
-    border-radius: 3px 3px 0 0;
-    background: var(--primary);
-    content: "";
-    opacity: 0;
-}
-
-.nav-item.is-active {
-    color: var(--primary-bright);
-}
-
-.nav-item.is-active::after {
-    opacity: 1;
-}
-
-.nav-item svg {
-    width: 19px;
-    height: 19px;
-    fill: currentColor;
 }
 
 .account-actions {
@@ -511,7 +418,7 @@ button {
 .dashboard-content {
     width: min(calc(100% - 48px), 1180px);
     margin: 0 auto;
-    padding: 72px 0 48px;
+    padding: 56px 0 48px;
 }
 
 .page-heading {
@@ -519,12 +426,13 @@ button {
     align-items: end;
     justify-content: space-between;
     gap: 32px;
-    margin-bottom: 38px;
+    margin-bottom: 28px;
+    animation: surface-in 280ms 40ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .page-heading h1 {
-    margin: 10px 0 10px;
-    font-size: clamp(40px, 6vw, 58px);
+    margin: 0 0 6px;
+    font-size: 38px;
 }
 
 .tonal-button {
@@ -543,55 +451,37 @@ button {
     background: #522878;
 }
 
+.tonal-button.is-loading svg {
+    animation: rotate 700ms linear infinite;
+}
+
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
     margin-bottom: 16px;
+    animation: surface-in 300ms 90ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .stat-card,
 .surface-card {
     border: 1px solid var(--outline-variant);
-    background: linear-gradient(145deg, rgba(27, 24, 31, 0.96), rgba(18, 16, 21, 0.96));
-    box-shadow: 0 13px 34px rgba(0, 0, 0, 0.16);
+    background: var(--surface);
 }
 
 .stat-card {
     display: flex;
-    min-height: 196px;
+    min-height: 148px;
     flex-direction: column;
-    padding: 22px;
-    border-radius: var(--radius-large);
+    padding: 20px;
+    border-radius: 16px;
 }
 
-.stat-primary {
-    background:
-        radial-gradient(circle at 100% 0, rgba(180, 103, 226, 0.22), transparent 52%),
-        linear-gradient(145deg, #211729, #17121b);
-}
-
-.stat-topline {
+.stat-heading {
     display: flex;
-    min-height: 42px;
-    align-items: start;
+    align-items: center;
     justify-content: space-between;
-}
-
-.stat-icon {
-    display: grid;
-    width: 38px;
-    height: 38px;
-    border-radius: 12px;
-    color: var(--primary-bright);
-    background: rgba(111, 51, 150, 0.38);
-    place-items: center;
-}
-
-.stat-icon svg {
-    width: 20px;
-    height: 20px;
-    fill: currentColor;
+    gap: 12px;
 }
 
 .trend-chip {
@@ -617,13 +507,12 @@ button {
 }
 
 .stat-label {
-    margin-top: 18px;
     color: var(--on-surface-variant);
     font-size: 13px;
 }
 
 .stat-value {
-    margin-top: 5px;
+    margin-top: auto;
     font-size: 31px;
     font-weight: 560;
     letter-spacing: -0.045em;
@@ -644,6 +533,7 @@ button {
 
 .heatmap-card {
     padding: 28px;
+    animation: surface-in 320ms 140ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .card-heading {
@@ -729,13 +619,13 @@ button {
 }
 
 .heatmap-chart {
-    min-width: calc(53 * (var(--cell-size) + var(--cell-gap)));
+    width: max-content;
 }
 
 .month-labels {
     display: grid;
     height: 22px;
-    grid-template-columns: repeat(53, var(--cell-size));
+    grid-template-columns: repeat(var(--week-count, 53), var(--cell-size));
     gap: var(--cell-gap);
     color: var(--muted);
     font-size: 10px;
@@ -749,7 +639,7 @@ button {
 .heatmap-grid {
     display: grid;
     grid-auto-flow: column;
-    grid-template-columns: repeat(53, var(--cell-size));
+    grid-template-columns: repeat(var(--week-count, 53), var(--cell-size));
     grid-template-rows: repeat(7, var(--cell-size));
     gap: var(--cell-gap);
 }
@@ -766,6 +656,10 @@ button {
     transition: filter 100ms ease, transform 100ms ease, box-shadow 100ms ease;
 }
 
+.heatmap-cell.has-data {
+    animation: cell-in 260ms var(--cell-delay, 0ms) cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
 .heatmap-cell:hover,
 .heatmap-cell:focus-visible,
 .heatmap-cell.is-selected {
@@ -778,6 +672,10 @@ button {
 .heatmap-cell.is-future {
     cursor: default;
     opacity: 0.18;
+}
+
+.heatmap-cell.is-outside-year {
+    visibility: hidden;
 }
 
 .heatmap-cell.level-0,
@@ -853,6 +751,7 @@ button {
 .details-card {
     margin-top: 16px;
     padding: 28px;
+    animation: surface-in 340ms 190ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .details-heading {
@@ -898,6 +797,7 @@ button {
     grid-template-columns: minmax(210px, 0.7fr) minmax(300px, 1.3fr);
     gap: 32px;
     padding: 24px 0;
+    animation: session-in 260ms var(--session-delay, 0ms) cubic-bezier(0.2, 0, 0, 1) backwards;
 }
 
 .session-item + .session-item {
@@ -1071,6 +971,10 @@ button {
     pointer-events: none;
 }
 
+.tooltip:not(.is-hidden) {
+    animation: tooltip-in 120ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
 .tooltip-date {
     display: block;
     color: var(--on-surface);
@@ -1136,34 +1040,91 @@ button {
     color: var(--error);
 }
 
+.snackbar:not(.is-hidden) {
+    animation: snackbar-in 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes surface-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes session-in {
+    from {
+        opacity: 0;
+        transform: translateX(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes cell-in {
+    from {
+        opacity: 0;
+        transform: scale(0.5);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes tooltip-in {
+    from {
+        opacity: 0;
+        transform: translateY(3px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes snackbar-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes rotate {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 @media (max-width: 820px) {
     .auth-view {
         padding: 18px;
     }
 
     .auth-card {
-        min-height: auto;
-        grid-template-columns: 1fr;
-        grid-template-areas:
-            "brand"
-            "copy"
-            "form"
-            "privacy";
-        grid-template-rows: auto;
-        gap: 34px;
-        padding: 32px;
+        gap: 24px;
+        padding: 28px;
     }
 
     .auth-copy {
-        margin-top: 18px;
+        margin-top: 0;
     }
 
     .auth-copy h1 {
-        font-size: 48px;
+        font-size: 32px;
     }
 
     .auth-form {
-        padding: 24px;
+        padding: 0;
     }
 
     .top-app-bar {
@@ -1171,7 +1132,6 @@ button {
         padding: 0 20px;
     }
 
-    .main-nav,
     .sync-chip,
     .account-name,
     .account-button > svg {
@@ -1183,7 +1143,7 @@ button {
     }
 
     .stat-card {
-        min-height: 170px;
+        min-height: 132px;
     }
 
     .session-item {
@@ -1214,7 +1174,7 @@ button {
     }
 
     .page-heading h1 {
-        font-size: 42px;
+        font-size: 34px;
     }
 
     .heatmap-card,
@@ -1258,17 +1218,17 @@ button {
     }
 
     .auth-card {
-        padding: 25px;
-        border-radius: 25px;
+        padding: 24px;
+        border-radius: 18px;
     }
 
     .auth-copy h1 {
-        font-size: 40px;
+        font-size: 30px;
     }
 
     .auth-form {
-        margin: 0 -8px;
-        padding: 20px;
+        margin: 0;
+        padding: 0;
     }
 }
 
@@ -1278,5 +1238,7 @@ button {
     *::after {
         scroll-behavior: auto !important;
         transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
     }
 }

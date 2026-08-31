@@ -11,9 +11,6 @@
     <script src="/assets/app.js" defer></script>
 </head>
 <body>
-    <div class="ambient ambient-one" aria-hidden="true"></div>
-    <div class="ambient ambient-two" aria-hidden="true"></div>
-
     <main class="auth-view" id="auth-view">
         <section class="auth-card" aria-labelledby="auth-title">
             <div class="brand-lockup">
@@ -27,9 +24,8 @@
             </div>
 
             <div class="auth-copy">
-                <span class="eyebrow">ЛИЧНЫЕ ДАННЫЕ ЗДОРОВЬЯ</span>
-                <h1 id="auth-title">Сон, который<br>видно целиком.</h1>
-                <p>Войдите, чтобы увидеть историю сна, привычки и подробности каждой ночи.</p>
+                <h1 id="auth-title">Вход</h1>
+                <p>История сна HCGateway</p>
             </div>
 
             <form class="auth-form" id="login-form">
@@ -73,13 +69,6 @@
                 <span>HCGateway</span>
             </a>
 
-            <nav class="main-nav" aria-label="Разделы">
-                <a class="nav-item is-active" href="#sleep-overview" aria-current="page">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.7 15.2A7.4 7.4 0 0 1 9.4 5.9a7.5 7.5 0 1 0 9.3 9.3Z"></path></svg>
-                    <span>Сон</span>
-                </a>
-            </nav>
-
             <div class="account-actions">
                 <span class="sync-chip" id="sync-chip">
                     <span class="sync-dot"></span>
@@ -102,9 +91,8 @@
         <main class="dashboard-content" id="sleep-overview">
             <section class="page-heading">
                 <div>
-                    <span class="eyebrow">ОБЗОР ЗДОРОВЬЯ</span>
-                    <h1>История сна</h1>
-                    <p>Каждая ночь — часть общей картины вашего восстановления.</p>
+                    <h1>Сон</h1>
+                    <p id="year-summary">Данные с начала года</p>
                 </div>
                 <button class="tonal-button" id="refresh-button" type="button">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.7 6.3A8 8 0 1 0 20 12h-2a6 6 0 1 1-1.8-4.3L13 11h8V3l-3.3 3.3Z"></path></svg>
@@ -113,28 +101,21 @@
             </section>
 
             <section class="stats-grid" aria-label="Сводка сна">
-                <article class="stat-card stat-primary">
-                    <div class="stat-topline">
-                        <span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.7 15.2A7.4 7.4 0 0 1 9.4 5.9a7.5 7.5 0 1 0 9.3 9.3Z"></path></svg></span>
+                <article class="stat-card">
+                    <div class="stat-heading">
+                        <span class="stat-label">Средняя ночь</span>
                         <span class="trend-chip" id="average-trend">—</span>
                     </div>
-                    <span class="stat-label">Средняя ночь</span>
                     <strong class="stat-value" id="average-value">—</strong>
                     <span class="stat-caption">за последние 30 дней</span>
                 </article>
                 <article class="stat-card">
-                    <div class="stat-topline">
-                        <span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2H5a2 2 0 0 0-2 2v14h18V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7Zm12 8H5V7h14v3Zm-9 3v4H7v-4h3Z"></path></svg></span>
-                    </div>
                     <span class="stat-label">Последний сон</span>
                     <strong class="stat-value" id="latest-value">—</strong>
                     <span class="stat-caption" id="latest-caption">Нет данных</span>
                 </article>
                 <article class="stat-card">
-                    <div class="stat-topline">
-                        <span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.4 6.7H22l-6 4.6 2.2 6.7-6.2-4.1L5.8 20 8 13.3 2 8.7h7.6L12 2Z"></path></svg></span>
-                    </div>
-                    <span class="stat-label">Самая долгая ночь</span>
+                    <span class="stat-label">Самая долгая сессия</span>
                     <strong class="stat-value" id="longest-value">—</strong>
                     <span class="stat-caption" id="longest-caption">Нет данных</span>
                 </article>
@@ -143,15 +124,15 @@
             <section class="surface-card heatmap-card" aria-labelledby="heatmap-title">
                 <div class="card-heading heatmap-heading">
                     <div>
-                        <h2 id="heatmap-title">Ритм сна</h2>
-                        <p>Чем ярче день, тем больше суммарная продолжительность сна.</p>
+                        <h2 id="heatmap-title">Год</h2>
+                        <p>Цвет показывает длительность самой длинной сессии за день.</p>
                     </div>
                     <div class="period-control" aria-label="Период истории">
-                        <button class="icon-button" id="previous-period" type="button" aria-label="Предыдущие 12 месяцев">
+                        <button class="icon-button" id="previous-period" type="button" aria-label="Предыдущий год">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15.4 5-7 7 7 7 1.4-1.4-5.6-5.6 5.6-5.6L15.4 5Z"></path></svg>
                         </button>
-                        <span id="period-label">Последние 12 месяцев</span>
-                        <button class="icon-button" id="next-period" type="button" aria-label="Следующие 12 месяцев">
+                        <span id="period-label">Год</span>
+                        <button class="icon-button" id="next-period" type="button" aria-label="Следующий год">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.6 19 7-7-7-7-1.4 1.4 5.6 5.6-5.6 5.6L8.6 19Z"></path></svg>
                         </button>
                     </div>
@@ -162,9 +143,9 @@
                         <div class="day-labels" aria-hidden="true">
                             <span>Пн</span><span></span><span>Ср</span><span></span><span>Пт</span><span></span><span>Вс</span>
                         </div>
-                        <div class="heatmap-chart">
+                        <div class="heatmap-chart" id="heatmap-chart">
                             <div class="month-labels" id="month-labels" aria-hidden="true"></div>
-                            <div class="heatmap-grid" id="heatmap-grid" role="grid" aria-label="Продолжительность сна по дням"></div>
+                            <div class="heatmap-grid" id="heatmap-grid" role="grid" aria-label="Сон по дням выбранного года"></div>
                         </div>
                     </div>
                 </div>
@@ -172,7 +153,7 @@
                 <div class="heatmap-footer">
                     <span class="interaction-hint">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3a2 2 0 0 1 2 2v4h1V4a2 2 0 1 1 4 0v5h1V6a2 2 0 1 1 4 0v8c0 4.4-3.6 8-8 8h-1.2a8 8 0 0 1-5.7-2.4L2.6 16A2.1 2.1 0 0 1 5 12.6l2 1.2V5a2 2 0 0 1 2-2Z"></path></svg>
-                        Наведите или выберите день для подробностей
+                        Наведите на день или выберите его
                     </span>
                     <span class="legend" aria-label="Шкала продолжительности сна">
                         Меньше

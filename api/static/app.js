@@ -33,7 +33,6 @@ const timeFormatter = new Intl.DateTimeFormat("ru-RU", {
     minute: "2-digit"
 });
 const monthFormatter = new Intl.DateTimeFormat("ru-RU", { month: "short" });
-const periodFormatter = new Intl.DateTimeFormat("ru-RU", { month: "short", year: "numeric" });
 
 const elements = {
     authView: document.querySelector("#auth-view"),
@@ -48,6 +47,8 @@ const elements = {
     previousPeriod: document.querySelector("#previous-period"),
     nextPeriod: document.querySelector("#next-period"),
     periodLabel: document.querySelector("#period-label"),
+    yearSummary: document.querySelector("#year-summary"),
+    heatmapChart: document.querySelector("#heatmap-chart"),
     monthLabels: document.querySelector("#month-labels"),
     heatmapGrid: document.querySelector("#heatmap-grid"),
     heatmapTooltip: document.querySelector("#heatmap-tooltip"),
@@ -129,6 +130,12 @@ function addDays(date, amount) {
     return result;
 }
 
+function calendarDayDistance(start, end) {
+    const startUtc = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+    const endUtc = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+    return Math.round((endUtc - startUtc) / 86400000);
+}
+
 function shiftYears(date, amount) {
     const result = new Date(date);
     const originalMonth = result.getMonth();
@@ -204,6 +211,7 @@ function setLoginBusy(isBusy) {
 function setDashboardBusy(isBusy) {
     state.loading = isBusy;
     elements.refreshButton.disabled = isBusy;
+    elements.refreshButton.classList.toggle("is-loading", isBusy);
     elements.previousPeriod.disabled = isBusy;
     elements.nextPeriod.disabled = isBusy || state.periodOffset >= 0;
     elements.syncLabel.textContent = isBusy ? "Обновляем данные…" : "Данные актуальны";
@@ -443,38 +451,38 @@ function renderStats() {
     }
 
     if (state.sessions.length) {
-        const latestKey = dateKey(state.sessions[0].end);
-        const latestDay = state.days.get(latestKey);
-        elements.latestValue.textContent = formatDuration(latestDay.total, true);
+        elements.latestValue.textContent = formatDuration(state.sessions[0].duration, true);
         elements.latestCaption.textContent = capitalize(shortDateFormatter.format(state.sessions[0].end));
     } else {
         elements.latestValue.textContent = "—";
         elements.latestCaption.textContent = "Нет данных";
     }
 
-    let longest = null;
-    state.days.forEach((day, key) => {
-        if (!longest || day.total > longest.total) {
-            longest = { key, total: day.total };
-        }
-    });
-    elements.longestValue.textContent = longest ? formatDuration(longest.total, true) : "—";
+    const longest = state.sessions.reduce((current, session) => {
+        return !current || session.duration > current.duration ? session : current;
+    }, null);
+    elements.longestValue.textContent = longest ? formatDuration(longest.duration, true) : "—";
     elements.longestCaption.textContent = longest
-        ? capitalize(shortDateFormatter.format(dateFromKey(longest.key)))
+        ? capitalize(shortDateFormatter.format(longest.end))
         : "Нет данных";
 }
 
 function heatmapRange() {
     const today = startOfDay(new Date());
-    const anchor = shiftYears(today, state.periodOffset);
-    const end = addDays(startOfWeek(anchor), 6);
-    return { start: addDays(end, -370), end };
-}
-
-function formatPeriodLabel(start, end) {
-    const startLabel = periodFormatter.format(start).replace(" г.", "");
-    const endLabel = periodFormatter.format(end).replace(" г.", "");
-    return `${startLabel} — ${endLabel}`;
+    const year = shiftYears(today, state.periodOffset).getFullYear();
+    const rangeStart = new Date(year, 0, 1);
+    const rangeEnd = state.periodOffset === 0 ? today : new Date(year, 11, 31);
+    const gridStart = startOfWeek(rangeStart);
+    const gridEnd = addDays(startOfWeek(rangeEnd), 6);
+    const dayCount = calendarDayDistance(gridStart, gridEnd) + 1;
+    return {
+        year,
+        rangeStart,
+        rangeEnd,
+        gridStart,
+        gridEnd,
+        weekCount: dayCount / 7
+    };
 }
 
 function intensityLevel(total, maximum) {
@@ -484,58 +492,61 @@ function intensityLevel(total, maximum) {
     return Math.max(1, Math.min(5, Math.ceil((total / maximum) * 5)));
 }
 
-function renderMonthLabels(start) {
+function renderMonthLabels(gridStart, year, lastMonth) {
     elements.monthLabels.replaceChildren();
-    let previousMonth = -1;
-    for (let week = 0; week < 53; week += 1) {
-        const weekStart = addDays(start, week * 7);
-        let labelDate = weekStart;
-        for (let day = 0; day < 7; day += 1) {
-            const candidate = addDays(weekStart, day);
-            if (candidate.getDate() === 1) {
-                labelDate = candidate;
-                break;
-            }
-        }
-        if (week === 0 || labelDate.getMonth() !== previousMonth) {
-            const label = createElement("span", "", capitalize(monthFormatter.format(labelDate).replace(".", "")));
-            label.style.gridColumn = String(week + 1);
-            elements.monthLabels.append(label);
-            previousMonth = labelDate.getMonth();
-        }
+    for (let month = 0; month <= lastMonth; month += 1) {
+        const monthStart = new Date(year, month, 1);
+        const column = Math.floor(calendarDayDistance(gridStart, startOfWeek(monthStart)) / 7) + 1;
+        const label = createElement("span", "", capitalize(monthFormatter.format(monthStart).replace(".", "")));
+        label.style.gridColumn = String(column);
+        elements.monthLabels.append(label);
     }
 }
 
 function renderHeatmap() {
-    const { start, end } = heatmapRange();
+    const { year, rangeStart, rangeEnd, gridStart, weekCount } = heatmapRange();
     const today = startOfDay(new Date());
-    const visibleTotals = [];
-    state.days.forEach((day, key) => {
-        const date = dateFromKey(key);
-        if (date >= start && date <= end) {
-            visibleTotals.push(day.total);
-        }
+    const visibleSessions = state.sessions.filter((session) => {
+        const wakeDate = startOfDay(session.end);
+        return wakeDate >= rangeStart && wakeDate <= rangeEnd;
     });
-    const maximum = visibleTotals.length ? Math.max(...visibleTotals) : 0;
+    const maximum = visibleSessions.length
+        ? Math.max(...visibleSessions.map((session) => session.duration))
+        : 0;
 
-    elements.periodLabel.textContent = formatPeriodLabel(start, end);
+    elements.periodLabel.textContent = String(year);
+    elements.yearSummary.textContent = state.periodOffset === 0
+        ? `С 1 января по ${shortDateFormatter.format(today)}`
+        : `С 1 января по 31 декабря ${year}`;
     elements.nextPeriod.disabled = state.loading || state.periodOffset >= 0;
-    renderMonthLabels(start);
+    elements.heatmapChart.style.setProperty("--week-count", String(weekCount));
+    renderMonthLabels(gridStart, year, rangeEnd.getMonth());
     elements.heatmapGrid.replaceChildren();
 
-    for (let index = 0; index < 371; index += 1) {
-        const date = addDays(start, index);
+    for (let index = 0; index < weekCount * 7; index += 1) {
+        const date = addDays(gridStart, index);
         const key = dateKey(date);
         const day = state.days.get(key);
         const total = day ? day.total : 0;
-        const level = intensityLevel(total, maximum);
+        const longestSession = day
+            ? Math.max(...day.sessions.map((session) => session.duration))
+            : 0;
+        const level = intensityLevel(longestSession, maximum);
         const cell = createElement("button", `heatmap-cell level-${level}`);
         cell.type = "button";
         cell.dataset.date = key;
         cell.setAttribute("role", "gridcell");
-        cell.setAttribute("aria-label", `${capitalize(dateFormatter.format(date))}: ${total ? formatDuration(total) : "нет данных"}`);
+        cell.setAttribute("aria-label", `${capitalize(dateFormatter.format(date))}: ${total ? `${formatDuration(total)}, ${day.sessions.length} ${sessionWord(day.sessions.length)}` : "нет данных"}`);
 
-        if (date > today) {
+        if (day) {
+            cell.classList.add("has-data");
+            cell.style.setProperty("--cell-delay", `${Math.min(Math.floor(index / 7) * 6, 260)}ms`);
+        }
+
+        if (date.getFullYear() !== year) {
+            cell.classList.add("is-outside-year");
+            cell.disabled = true;
+        } else if (date > today) {
             cell.classList.add("is-future");
             cell.disabled = true;
         } else {
@@ -551,12 +562,6 @@ function renderHeatmap() {
         elements.heatmapGrid.append(cell);
     }
 
-    if (state.periodOffset === 0) {
-        window.requestAnimationFrame(() => {
-            const scroll = document.querySelector(".heatmap-scroll");
-            scroll.scrollLeft = scroll.scrollWidth;
-        });
-    }
 }
 
 function showTooltip(cell, key) {
@@ -657,6 +662,7 @@ function renderDayDetails(key) {
 
 function renderSession(session, index) {
     const item = createElement("article", "session-item");
+    item.style.setProperty("--session-delay", `${Math.min(index * 45, 180)}ms`);
     const overview = createElement("div", "session-overview");
     const copy = createElement("div");
     const title = session.title || (session.duration < 3 * 60 * 60 * 1000 ? "Дневной сон" : "Ночной сон");
