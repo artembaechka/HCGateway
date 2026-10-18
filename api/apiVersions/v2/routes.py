@@ -86,6 +86,9 @@ def login():
     user = usrStore.find_one({'username': username})
 
     if not user:
+        if os.environ.get('REGISTRATION_ENABLED', 'true').strip().lower() not in {'1', 'true', 'yes', 'on'}:
+            return jsonify({'error': 'registration is disabled'}), 403
+
         user = str(ObjectId())
         password_hash = ph.hash(password)
         usrStore.insert_one({
