@@ -69,3 +69,4 @@ __pycache__/
 flask_session/
 service-account.json
 .omo/
+tg_bot/state/

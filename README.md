@@ -88,6 +88,12 @@ You can self host the server and database for full control.
    ```
 You can access the API at `http://localhost:6644`
 
+### Telegram wake-up notifications
+
+An optional bot posts new sleep sessions to a Telegram channel, group, or private chat.
+See [setup and run instructions](tg_bot/README.md). Start it with
+`docker compose up -d --build` after configuring `tg_bot/.env`.
+
 ### Sleep dashboard
 
 Open `http://localhost:6644/` to sign in and view sleep history. The dashboard shows a
