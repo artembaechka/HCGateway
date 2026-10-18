@@ -359,7 +359,7 @@ fun MainScreen(
                         )
                         Text(
                             if (uiState.hasBackgroundReadPermission) {
-                                "Каждый час"
+                                "Каждые 15 минут"
                             } else {
                                 "Требуется фоновый доступ Health Connect"
                             },

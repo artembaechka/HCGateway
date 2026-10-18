@@ -18,7 +18,7 @@ class SyncSleepUseCase(
         }
         val endTime = Instant.now()
 
-        return sleepRepository.syncHealthData(startTime, endTime)
+        return sleepRepository.syncHealthData(startTime, endTime, lastSync?.let(Instant::ofEpochMilli))
     }
 
     suspend fun syncPeriod(startDate: Long, endDate: Long): Result<Int> {
@@ -36,6 +36,6 @@ class SyncSleepUseCase(
             .atStartOfDay(zoneId)
             .toInstant()
 
-        return sleepRepository.syncHealthData(startTime, endTime)
+        return sleepRepository.syncHealthData(startTime, endTime, advanceLastSync = false)
     }
 }

@@ -196,7 +196,12 @@ class SleepRepository(
         }
     }
 
-    suspend fun syncHealthData(startTime: Instant, endTime: Instant): Result<Int> {
+    suspend fun syncHealthData(
+        startTime: Instant,
+        endTime: Instant,
+        changedSince: Instant? = null,
+        advanceLastSync: Boolean = true
+    ): Result<Int> {
         if (!startTime.isBefore(endTime)) {
             return Result.failure(IllegalArgumentException("Начало периода должно быть раньше конца"))
         }
@@ -225,7 +230,7 @@ class SleepRepository(
                 } else {
                     minOf(startTime, endTime.minus(lookbackDuration))
                 }
-                val count = syncRecordType(definition, effectiveStartTime, endTime)
+                val count = syncRecordType(definition, effectiveStartTime, endTime, changedSince)
                 syncedRecordCount += count
             } catch (exception: Exception) {
                 val reason = exception.message ?: exception.javaClass.simpleName
@@ -241,7 +246,9 @@ class SleepRepository(
             )
         }
 
-        syncPreferences.saveLastSyncTime(endTime.toEpochMilli())
+        if (advanceLastSync) {
+            syncPreferences.saveLastSyncTime(endTime.toEpochMilli())
+        }
         if (syncedRecordCount > 0) {
             syncPreferences.saveLastSuccessfulUploadTime(System.currentTimeMillis())
         }
@@ -273,7 +280,8 @@ class SleepRepository(
     private suspend fun syncRecordType(
         definition: RecordDefinition,
         startTime: Instant,
-        endTime: Instant
+        endTime: Instant,
+        changedSince: Instant?
     ): Int {
         val recordType = definition.recordType as KClass<Record>
         var pageToken: String? = null
@@ -289,7 +297,9 @@ class SleepRepository(
                 )
             )
 
-            val records = response.records
+            val records = response.records.filter { record ->
+                changedSince == null || !record.metadata.lastModifiedTime.isBefore(changedSince)
+            }
             if (records.isNotEmpty()) {
                 val syncRequest = SyncRequest(
                     data = records.map(HealthRecordSerializer::serialize)
