@@ -113,14 +113,13 @@ class NotifierTest(unittest.TestCase):
         sleep = parse_sleep(record(start='2026-10-15T23:30:00+09:00', end='2026-10-16T07:05:00+09:00'))
         self.assertIn('7:35 мин', format_message(sleep, ZoneInfo('Asia/Chita')))
 
-    def test_late_sync_must_be_observed_for_full_hour(self):
+    def test_late_sync_only_adds_one_confirmation_poll(self):
         self.initialize()
-        self.notifier.stable = timedelta(hours=1)
+        self.notifier.stable = timedelta(minutes=30)
         self.gateway.fetch_sleep.return_value = [record()]
-        for minutes in (0, 15, 30, 45):
-            self.notifier.poll(self.now + timedelta(minutes=minutes))
-            self.telegram.send.assert_not_called()
-        self.notifier.poll(self.now + timedelta(hours=1))
+        self.notifier.poll(self.now)
+        self.telegram.send.assert_not_called()
+        self.notifier.poll(self.now + timedelta(minutes=15))
         self.telegram.send.assert_called_once()
 
     def test_extension_restarts_confirmation_and_publishes_full_night(self):
@@ -152,17 +151,17 @@ class NotifierTest(unittest.TestCase):
                          'Сон с 04:29 до 12:53. Длительность 8:24 мин')
         self.assertEqual(len(merge_sleeps(sleeps, timedelta(minutes=1))), 2)
 
-    def test_end_change_resets_entire_confirmation_window(self):
+    def test_end_change_resets_confirmation_and_end_based_delay(self):
         self.initialize()
-        self.notifier.stable = timedelta(hours=1)
+        self.notifier.stable = timedelta(minutes=30)
         self.gateway.fetch_sleep.return_value = [record()]
-        for minutes in (0, 15, 30):
+        for minutes in (0, 10):
             self.notifier.poll(self.now + timedelta(minutes=minutes))
-        self.gateway.fetch_sleep.return_value = [record(end='2026-10-16T06:40:00Z')]
-        for minutes in (45, 60, 75, 90):
+        self.gateway.fetch_sleep.return_value = [record(end='2026-10-16T07:10:00Z')]
+        for minutes in (15, 30):
             self.notifier.poll(self.now + timedelta(minutes=minutes))
             self.telegram.send.assert_not_called()
-        self.notifier.poll(self.now + timedelta(minutes=105))
+        self.notifier.poll(self.now + timedelta(minutes=45))
         self.telegram.send.assert_called_once()
 
     def test_continuation_updates_same_post_after_confirmation(self):
@@ -173,10 +172,9 @@ class NotifierTest(unittest.TestCase):
         self.gateway.fetch_sleep.return_value = [record(), record(
             start='2026-10-16T06:32:00Z', end='2026-10-16T08:00:00Z')]
         first = self.now + timedelta(hours=2)
-        for minutes in (0, 15, 30, 45):
-            self.notifier.poll(first + timedelta(minutes=minutes))
-            self.telegram.edit.assert_not_called()
-        self.notifier.poll(first + timedelta(hours=1))
+        self.notifier.poll(first)
+        self.telegram.edit.assert_not_called()
+        self.notifier.poll(first + timedelta(minutes=15))
         self.telegram.edit.assert_called_once_with(42, 'Сон с 07:00 до 17:00. Длительность 10:00 мин')
         self.telegram.send.assert_called_once()
 
@@ -187,6 +185,27 @@ class NotifierTest(unittest.TestCase):
         self.notifier.poll(self.now + timedelta(hours=2))
         self.assertEqual(self.telegram.send.call_count, 2)
         self.telegram.edit.assert_not_called()
+
+    def test_actual_morning_posts_at_0833_instead_of_0848(self):
+        self.initialize()
+        self.notifier.stable = timedelta(minutes=30)
+        self.gateway.fetch_sleep.return_value = [record(
+            start='2026-10-19T01:46:00+09:00', end='2026-10-19T07:50:01+09:00')]
+        first = datetime(2026, 10, 18, 23, 18, 36, tzinfo=timezone.utc)
+        self.notifier.poll(first)
+        self.telegram.send.assert_not_called()
+        self.notifier.poll(first + timedelta(minutes=15))
+        self.telegram.send.assert_called_once()
+
+    def test_timely_sync_waits_until_30_minutes_after_end(self):
+        self.initialize()
+        self.notifier.stable = timedelta(minutes=30)
+        self.gateway.fetch_sleep.return_value = [record(end='2026-10-16T07:00:00Z')]
+        self.notifier.poll(self.now)
+        self.notifier.poll(self.now + timedelta(minutes=15))
+        self.telegram.send.assert_not_called()
+        self.notifier.poll(self.now + timedelta(minutes=30))
+        self.telegram.send.assert_called_once()
 
     def test_future_continuation_blocks_early_post(self):
         self.initialize()

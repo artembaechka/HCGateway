@@ -157,6 +157,7 @@ class SleepNotifier:
         self.max_age = timedelta(hours=max_age_hours)
         self.stable = timedelta(minutes=stable_minutes)
         self.merge_gap = timedelta(minutes=merge_gap_minutes)
+        self.poll_interval = timedelta(seconds=poll_seconds)
         self.observation_gap = timedelta(seconds=max(poll_seconds * 2, 300))
 
     def poll(self, now=None):
@@ -184,7 +185,9 @@ class SleepNotifier:
                 self.state.remember(sleep)
                 continue
             stable_for = self.state.observe(sleep, now, self.observation_gap)
-            if age < max(self.settle, self.stable) or stable_for < self.stable:
+            # Count the wake-up delay from the sleep end, without adding it again after sync.
+            confirmation_window = min(self.stable, self.poll_interval)
+            if age < max(self.settle, self.stable) or stable_for < confirmation_window:
                 continue
             if post:
                 self.telegram.edit(post[2], format_message(sleep, self.zone))
@@ -235,7 +238,7 @@ def main():
         )
     except (ValueError, KeyError) as error:
         raise SystemExit(str(error)) from None
-    LOGGER.info('Бот запущен; проверка: %s с, стабильность сна: %s мин, объединение пауз: %s мин',
+    LOGGER.info('Бот запущен; проверка: %s с, ожидание от конца сна: %s мин, объединение пауз: %s мин',
                 poll_seconds, stable_minutes, merge_gap_minutes)
     try:
         while True:
